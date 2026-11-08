@@ -9,7 +9,7 @@ struct SetupGuideView: View {
         List {
             Section {
                 ForEach(Tutorial.triggers(hasActionButton: hasActionButton)) { tutorial in
-                    NavigationLink(value: tutorial) {
+                    NavigationLink(value: SettingsRoute.tutorial(tutorial)) {
                         Label {
                             Text(tutorial.title)
                         } icon: {
@@ -22,7 +22,7 @@ struct SetupGuideView: View {
             }
 
             Section {
-                NavigationLink(value: Tutorial.makeShortcut) {
+                NavigationLink(value: SettingsRoute.tutorial(.makeShortcut)) {
                     Text(Tutorial.makeShortcut.title)
                 }
             } footer: {
@@ -31,12 +31,14 @@ struct SetupGuideView: View {
         }
         .navigationTitle("Ways to start")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Tutorial.self) { tutorial in
-            TutorialView(tutorial: tutorial)
-        }
     }
 }
 
 #Preview {
-    NavigationStack { SetupGuideView() }
+    NavigationStack {
+        SetupGuideView()
+            .navigationDestination(for: SettingsRoute.self) { route in
+                if case .tutorial(let tutorial) = route { TutorialView(tutorial: tutorial) }
+            }
+    }
 }

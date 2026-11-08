@@ -97,6 +97,7 @@ struct SettingsView: View {
                 case .style: StyleSettingsView(style: $style, store: speechModels)
                 case .vocabulary: VocabularyView(vocabulary: $vocabulary)
                 case .setupGuide: SetupGuideView()
+                case .tutorial(let tutorial): TutorialView(tutorial: tutorial)
                 case .stats: YourStatsView()
                 case .advanced: AdvancedSettingsView()
                 case .about: AboutView()
