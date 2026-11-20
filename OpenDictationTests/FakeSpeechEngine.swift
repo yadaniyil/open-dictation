@@ -137,6 +137,6 @@ final class Latch: @unchecked Sendable {
 extension PreparedModels {
     /// Notes of its own for one test, so the app's real ones are left alone.
     static func scratch(stamp: String = "build 1") -> PreparedModels {
-        PreparedModels(defaults: UserDefaults(suiteName: "PreparedModels.\(UUID().uuidString)")!, stamp: stamp)
+        PreparedModels(defaults: ScratchDefaults("PreparedModels"), stamp: stamp)
     }
 }

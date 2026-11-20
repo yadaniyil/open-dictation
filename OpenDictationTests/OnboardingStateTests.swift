@@ -5,7 +5,7 @@ import Testing
 struct OnboardingStateTests {
     /// A private store per test, so the app's own first-launch state is never touched.
     private func makeState() -> OnboardingState {
-        OnboardingState(defaults: UserDefaults(suiteName: "onboarding-\(UUID().uuidString)")!)
+        OnboardingState(defaults: ScratchDefaults("onboarding"))
     }
 
     @Test func aFreshInstallNeedsOnboardingAndHasNotAgreed() {

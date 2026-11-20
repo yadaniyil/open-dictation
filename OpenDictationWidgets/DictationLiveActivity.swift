@@ -77,9 +77,10 @@ private struct ExpandedBottom: View {
                 .tint(.red)
             }
         case .transcribing:
-            Text("Turning your voice into text…")
+            Text(state.isFirstLoad ? DictationActivityAttributes.ContentState.firstLoadNote : "Turning your voice into text…")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
         case .copied, .failed:
             if let detail = state.detail {
                 Text(detail)
@@ -103,7 +104,12 @@ private struct LockScreenView: View {
                 Text(state.phase.title)
                     .font(.headline)
                     .foregroundStyle(.white)
-                if let detail = state.detail, state.phase != .recording {
+                if state.phase == .transcribing, state.isFirstLoad {
+                    Text(DictationActivityAttributes.ContentState.firstLoadNote)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(2)
+                } else if let detail = state.detail, state.phase != .recording {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.7))

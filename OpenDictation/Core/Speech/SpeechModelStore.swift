@@ -99,6 +99,18 @@ final class SpeechModelStore {
         status(of: selected) == .preparing
     }
 
+    /// True when a dictation with the model in use waits for its slow first load: the model runs
+    /// on the phone and is being prepared right now, or has not been loaded on this version (or
+    /// since iOS cleared its prepared copy). The Live Activity then says why it takes longer.
+    var firstLoadIsAhead: Bool {
+        guard engines[selected] != nil else { return false }
+        switch status(of: selected) {
+        case .preparing: return true
+        case .ready: return prepared.needsPreparing(selected)
+        case .notSetUp, .downloading, .failed: return false
+        }
+    }
+
     /// The engine to dictate with, or nil when a cloud model does the listening.
     var engine: (any LocalSpeechEngine)? {
         canListen ? engines[selected] : nil

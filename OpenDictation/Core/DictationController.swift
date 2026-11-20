@@ -187,7 +187,9 @@ final class DictationController {
         phase = .transcribing
         // Out of the temporary folder first, so the recording outlives an app that iOS ends meanwhile.
         let fileURL = unsent.takeIn(recording.url)
-        await updateActivity(.transcribing, startedAt: startedAt)
+        // The first load of an on-device model after an update can take minutes: say so, or the
+        // Dynamic Island looks stuck.
+        await updateActivity(.transcribing, startedAt: startedAt, isFirstLoad: speechModels.firstLoadIsAhead)
         return try await transcribe(fileURL, startedAt: startedAt)
     }
 
@@ -360,8 +362,11 @@ final class DictationController {
         ).map(LiveActivity.init)
     }
 
-    private func updateActivity(_ phase: DictationActivityAttributes.ContentState.Phase, startedAt: Date) async {
-        await activity?.update(DictationActivityAttributes.ContentState(phase: phase, startedAt: startedAt))
+    private func updateActivity(
+        _ phase: DictationActivityAttributes.ContentState.Phase, startedAt: Date, isFirstLoad: Bool = false
+    ) async {
+        await activity?.update(DictationActivityAttributes.ContentState(
+            phase: phase, startedAt: startedAt, isFirstLoad: isFirstLoad))
     }
 
     /// Shows the result in the Dynamic Island for a moment, then takes the activity away.

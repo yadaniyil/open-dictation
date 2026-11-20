@@ -165,7 +165,7 @@ struct ModelPreparationTests {
 
     @Test func anAppUpdatePreparesTheModelAgainAndThenNeverAgain() async throws {
         // The same phone's notes, read by build 9 and then by build 10.
-        let defaults = try #require(UserDefaults(suiteName: "ModelPreparationTests.\(UUID().uuidString)"))
+        let defaults = ScratchDefaults("ModelPreparationTests")
         func notes(build: String) -> PreparedModels {
             PreparedModels(defaults: defaults, stamp: PreparedModels.stamp(appBuild: build, install: "/A", system: "26.1"))
         }
@@ -267,6 +267,61 @@ struct ModelPreparationTests {
         // The next dictation starts nothing extra.
         #expect(store.prepareIfNeeded(.dictationStarted) == nil)
         #expect(parakeet.preparations == 1)
+    }
+
+    // MARK: - When iOS clears the prepared copy
+
+    @Test func aClearedCopyIsPreparedAgainOnOpenAndAtADictationStart() async {
+        let shelf = CopyShelf()
+        let notes = PreparedModels(defaults: ScratchDefaults("ModelPreparationTests"), stamp: "10 | /A | 26.1", copiesArePresent: { shelf.isFull })
+        await makeStore(notes: notes).prepareIfNeeded()?.value
+        #expect(parakeet.preparations == 1)
+        #expect(makeStore(notes: notes).prepareIfNeeded() == nil)
+
+        // The phone ran low on space and iOS emptied the app's caches: opening the app notices.
+        shelf.isFull = false
+        let store = makeStore(notes: notes)
+        #expect(store.needsChargingWindow)
+        let again = store.prepareIfNeeded()
+        #expect(store.isPreparing)
+        shelf.isFull = true
+        await again?.value
+        #expect(parakeet.preparations == 2)
+        #expect(!notes.needsPreparing(.parakeetV3))
+
+        // From the Action Button, with the app in the background, a dictation start notices too.
+        shelf.isFull = false
+        world.isInFront = false
+        await makeStore(notes: notes).prepareIfNeeded(.dictationStarted)?.value
+        #expect(parakeet.preparations == 3)
+    }
+
+    // MARK: - What the Live Activity says
+
+    @Test func theFirstLoadIsAheadUntilTheModelIsPrepared() async {
+        let store = makeStore()
+        #expect(store.firstLoadIsAhead)
+
+        let hold = Latch()
+        parakeet.planPreparing(hold: hold)
+        let task = store.prepareIfNeeded(.dictationStarted)
+        #expect(store.firstLoadIsAhead)
+
+        hold.open()
+        await task?.value
+        #expect(!store.firstLoadIsAhead)
+    }
+
+    @Test func aCloudModelHasNoFirstLoad() {
+        world.keys = [.openAI]
+        #expect(!makeStore(selected: .openAI).firstLoadIsAhead)
+    }
+
+    @Test func aFailedPreparationLeavesTheSlowLoadAhead() async {
+        parakeet.planPreparing(failure: .noSpeech)
+        let store = makeStore()
+        await store.prepareIfNeeded()?.value
+        #expect(store.firstLoadIsAhead)
     }
 
     // MARK: - While it runs

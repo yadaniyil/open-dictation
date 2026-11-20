@@ -7,8 +7,8 @@ struct FirstModelDownloadTests {
     private let parakeet = FakeSpeechEngine()
     private let defaults: UserDefaults
 
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "FirstModelDownloadTests.\(UUID().uuidString)"))
+    init() {
+        defaults = ScratchDefaults("FirstModelDownloadTests")
     }
 
     /// A new phone: no key saved, no model downloaded.
