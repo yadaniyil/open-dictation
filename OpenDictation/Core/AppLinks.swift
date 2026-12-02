@@ -15,6 +15,5 @@ enum AppLinks {
 
     // Where a user makes the key for a cloud provider. These pages ask for a sign-in.
     static let openAIKeys = URL(string: "https://platform.openai.com/api-keys")!
-    static let openAIBilling = URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
     static let elevenLabsKeys = URL(string: "https://elevenlabs.io/app/developers/api-keys")!
 }

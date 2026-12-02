@@ -24,9 +24,6 @@ extension SpeechModel {
                     text: "Open OpenAI's key page. Sign in, or make an account.",
                     link: KeyStepLink(title: "platform.openai.com/api-keys", url: AppLinks.openAIKeys)),
                 KeyStep(
-                    text: "Add a little credit under Billing. OpenAI asks for it before a key works.",
-                    link: KeyStepLink(title: "Open Billing", url: AppLinks.openAIBilling)),
-                KeyStep(
                     text: "Make a new secret key. If you restrict it, set List models to Read and Model capabilities to Request."),
                 KeyStep(text: "Copy the key. Paste it at the top of this page."),
             ]

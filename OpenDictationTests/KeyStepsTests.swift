@@ -14,6 +14,24 @@ struct KeyStepsTests {
         #expect(steps.last?.text.contains("Paste it at the top") == true)
     }
 
+    /// The steps lead to the key page and nowhere else. No link to a billing page and no
+    /// words that ask the user to pay or add credit (App Review guideline 3.1.1).
+    @Test(arguments: [SpeechModel.openAI, .elevenLabs])
+    func noStepSendsTheUserToPay(model: SpeechModel) {
+        let steps = model.keySteps
+        #expect(steps.compactMap(\.link).count == 1)
+        for step in steps {
+            let text = step.text.lowercased()
+            for word in ["billing", "credit", "pay ", "payment", "top up", "buy", "purchase", "pricing"] {
+                #expect(!text.contains(word), "\(word) in: \(step.text)")
+            }
+            if let link = step.link {
+                #expect(!link.url.absoluteString.lowercased().contains("billing"))
+                #expect(!link.title.lowercased().contains("billing"))
+            }
+        }
+    }
+
     @Test(arguments: [SpeechModel.parakeetV3, .whisperLargeTurbo])
     func anOnDeviceModelNeedsNoKey(model: SpeechModel) {
         #expect(model.keySteps.isEmpty)

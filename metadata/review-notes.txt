@@ -30,7 +30,7 @@ NO LOGIN (5.1.1(v))
 The app has no accounts.
 
 THE USER'S OWN API KEY (3.1.1)
-The app sells nothing: no in-app purchase, subscription, license key or paid content. Dictation works fully on device, with no key. As an option, a user with their own OpenAI or ElevenLabs account can paste their API key in Settings, so their audio goes to their own account. We get no money and no data from it. The optional writing styles need the user's own OpenAI key.
+The app sells nothing: no in-app purchase, subscription, license key or paid content. Dictation works fully on device, with no key. As an option, a user with their own OpenAI or ElevenLabs account can paste their API key in Settings, so their audio goes to their own account. We get no money and no data from it. The optional writing styles need the user's own OpenAI key. The app has no link to any payment or billing page.
 
 THIRD-PARTY AI DISCLOSURE AND CONSENT (5.1.2(i))
 On first launch, "Where your voice goes" names OpenAI and ElevenLabs and asks for consent before anything is recorded or sent. On-device models send nothing. The privacy policy is linked there and in Settings > About.
