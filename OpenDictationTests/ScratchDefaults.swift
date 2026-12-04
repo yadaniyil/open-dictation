@@ -11,6 +11,8 @@ final class ScratchDefaults: UserDefaults {
     private var values: [String: Any] = [:]
 
     init(_ label: String) {
+        // Once per run, before the first test's settings.
+        _ = Self.oldFilesRemoved
         name = "\(label).\(UUID().uuidString)"
         // A suite of its own all the same: a call this class does not cover lands there and shows
         // up as a leftover file, instead of in the app's real settings.
@@ -50,4 +52,36 @@ final class ScratchDefaults: UserDefaults {
     static func file(named name: String) -> URL {
         URL.libraryDirectory.appending(path: "Preferences/\(name).plist")
     }
+
+    // MARK: - What older runs left behind
+
+    /// The names older test runs gave their settings, each followed by a fresh UUID.
+    static let oldLabels = ["PreparedModels.", "PreparedModelsTests.", "ModelPreparationTests.",
+                            "FirstModelDownloadTests.", "ScratchDefaultsTests.", "onboarding-"]
+
+    /// True for a file one of those runs left behind: an old label, a UUID, ".plist". The app's own
+    /// settings, and any other file, never match.
+    static func isOldTestFile(_ fileName: String) -> Bool {
+        guard fileName.hasSuffix(".plist") else { return false }
+        let stem = fileName.dropLast(".plist".count)
+        return oldLabels.contains { label in
+            stem.hasPrefix(label) && UUID(uuidString: String(stem.dropFirst(label.count))) != nil
+        }
+    }
+
+    /// Deletes the settings files that test runs from before `ScratchDefaults` left in the
+    /// Simulator's copy of the app, up to about 170 a run. Those runs are over, so nothing writes
+    /// these files back. Returns how many went.
+    @discardableResult
+    static func removeOldFiles(in folder: URL = URL.libraryDirectory.appending(path: "Preferences")) -> Int {
+        let files = FileManager.default
+        let names = (try? files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        var removed = 0
+        for name in names where isOldTestFile(name) {
+            if (try? files.removeItem(at: folder.appending(path: name))) != nil { removed += 1 }
+        }
+        return removed
+    }
+
+    private static let oldFilesRemoved = removeOldFiles()
 }

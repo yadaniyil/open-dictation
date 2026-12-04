@@ -21,6 +21,33 @@ struct ScratchDefaultsTests {
         #expect(!defaults.bool(forKey: "missing"))
     }
 
+    @Test func onlyFilesOldTestRunsLeftBehindAreRemoved() throws {
+        let files = FileManager.default
+        let folder = URL.temporaryDirectory.appending(path: "Preferences-\(UUID().uuidString)")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        let uuid = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        let old = ["PreparedModels.\(uuid).plist", "FirstModelDownloadTests.\(uuid).plist", "onboarding-\(uuid).plist"]
+        // The app's own settings, a sample store's, and look-alikes without a UUID stay.
+        let kept = ["dev.yako.open-dictation.plist", "samplePreparing.plist", "PreparedModels.plist",
+                    "PreparedModels.not-a-uuid.plist", "onboarding-\(uuid).plist.bak", "Other.\(uuid).plist"]
+        for name in old + kept {
+            try Data().write(to: folder.appending(path: name))
+        }
+
+        #expect(ScratchDefaults.removeOldFiles(in: folder) == old.count)
+        #expect(Set(try files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) == Set(kept))
+        // A second pass finds nothing left to do.
+        #expect(ScratchDefaults.removeOldFiles(in: folder) == 0)
+    }
+
+    @Test func noOldTestSettingsAreLeftInTheApp() {
+        _ = ScratchDefaults("ScratchDefaultsTests")
+        let folder = URL.libraryDirectory.appending(path: "Preferences")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        #expect(names.filter(ScratchDefaults.isOldTestFile).isEmpty)
+    }
+
     @Test func scratchSettingsLeaveNoFileBehind() async throws {
         let defaults = ScratchDefaults("ScratchDefaultsTests")
         defaults.set("a value", forKey: "key")
