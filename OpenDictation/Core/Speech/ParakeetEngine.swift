@@ -16,11 +16,14 @@ struct ParakeetEngine: LocalSpeechEngine {
     var isDownloaded: Bool {
         FileManager.default.fileExists(atPath: marker.path)
             && AsrModels.modelsExist(at: modelFolder, version: .v3)
+            && Self.missingFiles(in: modelFolder).isEmpty
     }
 
     func download(progress: @escaping @Sendable (Double) -> Void) async throws {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // FluidAudio would load such a part as it is, and that crashes the app.
+            Self.removeBrokenParts(in: modelFolder)
             // Also loads each part once. That makes iOS build the Neural Engine version now, with
             // the app open, and not during the first dictation from the Action Button.
             try await AsrModels.download(to: modelFolder, version: .v3) { update in
@@ -72,8 +75,43 @@ struct ParakeetEngine: LocalSpeechEngine {
     /// Loads the model just as a dictation does and drops it at once. What stays is the Neural
     /// Engine version iOS builds on the way, which is what makes a first load slow.
     private func loadOnce() throws {
+        guard Self.missingFiles(in: modelFolder).isEmpty else { throw LocalSpeechError.notDownloaded }
         // `loadLocal` never downloads; the other loaders fetch the files again when a load fails.
         _ = try AsrModels.loadLocal(from: modelFolder, version: .v3, configuration: Self.configuration)
+    }
+
+    // MARK: - Every file there
+
+    /// The model's four parts. Each is a folder that Core ML opens as one model.
+    static let parts = ModelNames.ASR.requiredModelsV3().sorted()
+
+    /// What Core ML reads from each part. Every part of this model has all three.
+    static let partFiles = ["coremldata.bin", "model.mil", "weights/weight.bin"]
+
+    /// The files that Core ML needs and that are not on disk, as paths inside `modelFolder`.
+    ///
+    /// Core ML does not throw on a part with a file missing: it crashes the app (SIGSEGV in
+    /// `makeProgramWithMemoryLayout`, seen 2026-12-04 on an iOS 27 Simulator). FluidAudio's own
+    /// checks only look for the part folders. So nothing loads a part before this says it is whole.
+    static func missingFiles(in modelFolder: URL) -> [String] {
+        parts.flatMap { part in
+            partFiles.map { "\(part)/\($0)" }
+        }
+        .filter { !FileManager.default.fileExists(atPath: modelFolder.appendingPathComponent($0).path) }
+    }
+
+    /// Removes each part that has a file missing, but only once every part folder is there. Then
+    /// FluidAudio counts the model as downloaded and would load the broken part as it is; without
+    /// the folder it fetches that part again. While a folder is still missing, FluidAudio downloads
+    /// anyway, keeps the files that arrived and carries on with a half-done one, so nothing is touched.
+    static func removeBrokenParts(in modelFolder: URL) {
+        let manager = FileManager.default
+        guard parts.allSatisfy({ manager.fileExists(atPath: modelFolder.appendingPathComponent($0).path) })
+        else { return }
+        let broken = Set(missingFiles(in: modelFolder).compactMap { $0.split(separator: "/").first.map(String.init) })
+        for part in broken {
+            try? manager.removeItem(at: modelFolder.appendingPathComponent(part))
+        }
     }
 
     /// The Action Button runs this while another app is in front, and iOS refuses GPU work in
@@ -85,7 +123,7 @@ struct ParakeetEngine: LocalSpeechEngine {
     }
 
     /// FluidAudio saves a model into a subfolder named after it.
-    private var modelFolder: URL {
+    var modelFolder: URL {
         folder.appendingPathComponent(Repo.parakeetV3.folderName)
     }
 
