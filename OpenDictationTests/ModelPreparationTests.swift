@@ -27,8 +27,12 @@ struct ModelPreparationTests {
             save: { _ in },
             prepared: notes ?? self.notes,
             isInFront: { [world] in world.isInFront },
-            freeBytes: { [world] in world.freeBytes })
+            freeBytes: { [world] in world.freeBytes },
+            copies: copies.cleanup)
     }
+
+    /// Stands in for iOS's prepared copies: what a look finds, and each tidy-up asked for.
+    private let copies = CopyLog()
 
     /// A preparation that was started by something else has to be given a moment to show.
     private func wait(until isTrue: () -> Bool) async {
@@ -296,6 +300,31 @@ struct ModelPreparationTests {
         #expect(parakeet.preparations == 3)
     }
 
+    // MARK: - Old copies from earlier installs
+
+    @Test func aGoodPreparationTidiesUpWithWhatWasThereBefore() async {
+        let old = URL(filePath: "/caches/24A5408d/old-install-copy")
+        copies.found = [old]
+
+        await makeStore().prepareIfNeeded()?.value
+
+        #expect(parakeet.preparations == 1)
+        #expect(copies.tidied == [[old]])
+    }
+
+    @Test func aFailedPreparationDeletesNothing() async {
+        copies.found = [URL(filePath: "/caches/24A5408d/old-install-copy")]
+        parakeet.planPreparing(failure: .noSpeech)
+
+        await makeStore().prepareIfNeeded()?.value
+
+        #expect(copies.tidied.isEmpty)
+        // And a model with nothing to prepare does not even look.
+        notes.markPrepared(.parakeetV3)
+        #expect(makeStore().prepareIfNeeded() == nil)
+        #expect(copies.looks == 1)
+    }
+
     // MARK: - What the Live Activity says
 
     @Test func theFirstLoadIsAheadUntilTheModelIsPrepared() async {
@@ -414,5 +443,27 @@ struct ModelPreparationTests {
         store.delete(.parakeetV3)
         #expect(store.status(of: .parakeetV3) == .notSetUp)
         #expect(notes.needsPreparing(.parakeetV3))
+    }
+}
+
+/// Records what the store does with iOS's prepared copies.
+final class CopyLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _found: Set<URL> = []
+    private var _looks = 0
+    private var _tidied: [Set<URL>] = []
+
+    var found: Set<URL> {
+        get { lock.withLock { _found } }
+        set { lock.withLock { _found = newValue } }
+    }
+
+    var looks: Int { lock.withLock { _looks } }
+    var tidied: [Set<URL>] { lock.withLock { _tidied } }
+
+    var cleanup: CopyCleanup {
+        CopyCleanup(
+            look: { [self] in lock.withLock { _looks += 1; return _found } },
+            tidy: { [self] before in lock.withLock { _tidied.append(before) } })
     }
 }

@@ -24,7 +24,8 @@ enum SamplePreparation {
             selected: .parakeetV3,
             hasKey: { _ in false },
             save: { _ in },
-            prepared: PreparedModels(defaults: UserDefaults(suiteName: suite) ?? .standard, stamp: "sample"))
+            prepared: PreparedModels(defaults: UserDefaults(suiteName: suite) ?? .standard, stamp: "sample"),
+            copies: .none)
     }
 }
 

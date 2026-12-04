@@ -46,6 +46,7 @@ final class SpeechModelStore {
     private let prepared: PreparedModels
     private let isInFront: () -> Bool
     private let freeBytes: () -> Int64
+    private let copies: CopyCleanup
     private var downloads: [SpeechModel: Task<Void, Never>] = [:]
     /// The one preparation that is under way, if any.
     private var preparation: Task<Void, Never>?
@@ -59,6 +60,7 @@ final class SpeechModelStore {
     ///   - prepared: which models were loaded since the app or iOS last changed.
     ///   - isInFront: whether the app is on the screen.
     ///   - freeBytes: how much room the phone has.
+    ///   - copies: looks at iOS's prepared copies before a load, and deletes the old ones after it.
     init(
         engines: [SpeechModel: any LocalSpeechEngine] = SpeechModel.allCases.reduce(into: [:]) { $0[$1] = $1.makeEngine() },
         selected: SpeechModel = AppSettings.speechModel,
@@ -67,7 +69,8 @@ final class SpeechModelStore {
         prepared: PreparedModels = .standard,
         // Not `== .active`: at the moment the app comes to the front iOS still calls it inactive.
         isInFront: @escaping () -> Bool = { UIApplication.shared.applicationState != .background },
-        freeBytes: @escaping () -> Int64 = { FirstModelDownload.freeBytes() }
+        freeBytes: @escaping () -> Int64 = { FirstModelDownload.freeBytes() },
+        copies: CopyCleanup = .standard
     ) {
         self.engines = engines
         self.hasKey = hasKey
@@ -75,6 +78,7 @@ final class SpeechModelStore {
         self.prepared = prepared
         self.isInFront = isInFront
         self.freeBytes = freeBytes
+        self.copies = copies
         self.selected = selected
         statuses = SpeechModel.allCases.reduce(into: [:]) { statuses, model in
             let isReady = engines[model]?.isDownloaded ?? hasKey(model)
@@ -214,10 +218,13 @@ final class SpeechModelStore {
         Self.log.info("Preparing \(model.rawValue, privacy: .public) (\(moment.rawValue, privacy: .public))")
         let task = Task {
             let start = ContinuousClock.now
+            let before = copies.look()
             do {
                 try await engine.prepare()
                 prepared.markPrepared(model)
                 Self.log.info("Prepared \(model.rawValue, privacy: .public) in \(Self.seconds(since: start), format: .fixed(precision: 1), privacy: .public) s")
+                // iOS keeps the copies of every earlier install: only this load shows which are old.
+                copies.tidy(before)
             } catch {
                 // The model is as usable as before, and the next moment tries again.
                 Self.log.error("Could not prepare \(model.rawValue, privacy: .public) after \(Self.seconds(since: start), format: .fixed(precision: 1), privacy: .public) s: \(error.localizedDescription, privacy: .public)")
