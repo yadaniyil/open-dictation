@@ -85,7 +85,9 @@ struct ParakeetEngine: LocalSpeechEngine {
     /// The model's four parts. Each is a folder that Core ML opens as one model.
     static let parts = ModelNames.ASR.requiredModelsV3().sorted()
 
-    /// What Core ML reads from each part. Every part of this model has all three.
+    /// What Core ML reads from each part. Every part of this model has all three (checked on disk
+    /// with FluidAudio 0.17.7). Check again on each FluidAudio update: if a part ships without one
+    /// of these files, `isDownloaded` stays false for ever and every try downloads that part again.
     static let partFiles = ["coremldata.bin", "model.mil", "weights/weight.bin"]
 
     /// The files that Core ML needs and that are not on disk, as paths inside `modelFolder`.
@@ -102,8 +104,10 @@ struct ParakeetEngine: LocalSpeechEngine {
 
     /// Removes each part that has a file missing, but only once every part folder is there. Then
     /// FluidAudio counts the model as downloaded and would load the broken part as it is; without
-    /// the folder it fetches that part again. While a folder is still missing, FluidAudio downloads
-    /// anyway, keeps the files that arrived and carries on with a half-done one, so nothing is touched.
+    /// the folder it fetches that part again. That part starts again from zero: a half-done file
+    /// (`weights/weight.bin.partial`, up to 425 MB for the Encoder) goes with its folder. That is
+    /// the price of not crashing, because FluidAudio only fetches a part whose folder is gone.
+    /// While a folder is still missing, FluidAudio downloads anyway, so nothing is touched.
     static func removeBrokenParts(in modelFolder: URL) {
         let manager = FileManager.default
         guard parts.allSatisfy({ manager.fileExists(atPath: modelFolder.appendingPathComponent($0).path) })

@@ -92,8 +92,8 @@ struct ParakeetEngineTests {
         #expect(exists("parakeet_v3_vocab.json"))
     }
 
-    /// A download that stopped halfway: FluidAudio downloads again and carries on with the
-    /// half-done file, so that file must stay.
+    /// A download that stopped halfway while a part folder is still missing: FluidAudio downloads
+    /// again anyway, so nothing is removed and the half-done file stays.
     @Test func aDownloadUnderWayIsLeftAlone() throws {
         defer { cleanUp() }
         try makeWholeModel()
@@ -102,6 +102,18 @@ struct ParakeetEngineTests {
         try Data("half".utf8).write(to: engine.modelFolder.appendingPathComponent("Encoder.mlmodelc/weights/weight.bin.partial"))
         ParakeetEngine.removeBrokenParts(in: engine.modelFolder)
         #expect(exists("Encoder.mlmodelc/weights/weight.bin.partial"))
+    }
+
+    /// A download that stopped halfway once every part folder is there: the cut-off part goes
+    /// whole, its half-done file too, so FluidAudio fetches that part again from zero.
+    @Test func aCutOffPartStartsAgainOnceEveryFolderIsThere() throws {
+        defer { cleanUp() }
+        try makeWholeModel()
+        try remove("Encoder.mlmodelc/weights/weight.bin")
+        try Data("half".utf8).write(to: engine.modelFolder.appendingPathComponent("Encoder.mlmodelc/weights/weight.bin.partial"))
+        ParakeetEngine.removeBrokenParts(in: engine.modelFolder)
+        #expect(!exists("Encoder.mlmodelc"))
+        #expect(exists("Decoder.mlmodelc/weights/weight.bin"))
     }
 
     @Test func aWholeModelIsLeftAlone() throws {

@@ -21,6 +21,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 # Exact pins: both libraries change their model handling between releases.
+# On a FluidAudio update, check ParakeetEngine.partFiles against a real download.
 packages:
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
